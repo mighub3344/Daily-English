@@ -1,1 +1,47 @@
 
+name: Daily English Learning
+
+on:
+  # 每天塔什干时间 08:17 自动运行
+  schedule:
+    - cron: '17 3 * * *'
+
+  # 允许手动点击运行
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 获取仓库代码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. 安装 Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. 安装依赖
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # 4. 运行英语文章生成程序
+      - name: Generate English article
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python generate.py
+
+      # 5. 保存生成的文章
+      - name: Commit and push article
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add articles/
+          git diff --cached --quiet || git commit -m "Add daily English article"
+          git push
