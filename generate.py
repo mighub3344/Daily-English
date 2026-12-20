@@ -1,244 +1,138 @@
 
 import os
-import re
 import time
-import random
 import requests
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
-from pathlib import Path
 
 
 # =========================
 # 1. 基本设置
 # =========================
 
-API_KEY = os.getenv("OPENROUTER_API_KEY")
-
-if not API_KEY:
-    raise RuntimeError(
-        "OPENROUTER_API_KEY is missing. "
-        "Please check GitHub Repository Secrets."
-    )
+API_KEY = os.environ["OPENROUTER_API_KEY"]
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 MODEL = "openrouter/free"
 
-TODAY_DATE = datetime.now(
+TODAY = datetime.now(
     ZoneInfo("Asia/Tashkent")
-).date()
+).strftime("%Y-%m-%d")
 
-TODAY = TODAY_DATE.strftime("%Y-%m-%d")
+OUTPUT_DIR = "articles"
 
-ARTICLE_DIR = Path("articles")
+FILENAME = f"{OUTPUT_DIR}/{TODAY}.md"
 
-
-# =========================
-# 2. 学习主题
-# =========================
-
-TOPICS = [
-    "Daily Conversation（日常对话）",
-    "News English（新闻英语）",
-    "Short Story（短篇小说）",
-    "Business English（商务英语）",
-    "Travel English（旅游英语）",
-    "Workplace English（职场英语）",
-    "Life and Culture（生活与文化）",
-    "Movie-style Dialogue（原创电影场景对话）",
-    "Technology and Innovation（科技与创新）",
-    "Economy and Finance（经济与金融）",
-    "Health and Lifestyle（健康与生活方式）",
-    "International Trade（国际贸易）",
-    "Science and Education（科学与教育）",
-    "Social Issues（社会话题）",
-    "Personal Development（个人成长）"
-]
+MAX_RETRIES = 3
 
 
 # =========================
-# 3. 避免主题重复
-# =========================
-
-ARTICLE_DIR.mkdir(parents=True, exist_ok=True)
-
-recent_topics = []
-
-for i in range(1, 31):
-
-    old_date = TODAY_DATE - timedelta(days=i)
-
-    old_file = ARTICLE_DIR / f"{old_date.strftime('%Y-%m-%d')}.md"
-
-    if old_file.exists():
-
-        old_content = old_file.read_text(encoding="utf-8")
-
-        match = re.search(
-            r"^## Topic:\s*(.+)",
-            old_content,
-            re.MULTILINE
-        )
-
-        if match:
-            recent_topics.append(match.group(1).strip())
-
-
-available_topics = [
-    t for t in TOPICS
-    if t not in recent_topics[:7]
-]
-
-topic = random.choice(
-    available_topics or TOPICS
-)
-
-
-# =========================
-# 4. 生成学习提示词
+# 2. 英语学习提示词
 # =========================
 
 prompt = f"""
-You are an experienced native English teacher
+You are an experienced American English teacher
 specializing in teaching English to Chinese speakers.
 
-Your student is a Chinese professional who wants
-to improve practical English for daily life,
-international communication and business.
+Your student is a Chinese professional working in Central Asia.
 
-# Today's Learning Task
+The goal is to improve practical English for:
+- Daily communication
+- Business communication
+- Workplace communication
+- International trade
+- Engineering
+- General reading
 
-Date: {TODAY}
-Topic: {topic}
-English Level: A2-B1
-
-# Teaching Principles
-
-1. Use natural English that native speakers actually use.
-2. Prioritize common vocabulary and practical expressions.
-3. Avoid rare words and unnecessarily complicated grammar.
-4. Use clear and relatively short sentences.
-5. Include useful expressions for daily life and work.
-6. Explain difficult points in simple Chinese.
-7. Use American English as the default.
-8. Do not use unnatural textbook-style expressions.
-9. Keep the difficulty suitable for A2-B1 learners.
-10. Occasionally introduce slightly more advanced expressions.
-
-# Article Requirements
-
-1. Write an English text of approximately 150-250 words.
-2. Use realistic situations and natural language.
-3. The format can be an article, short story, dialogue or news-style text.
-4. Avoid repeating recent topics and storylines.
-5. News-style articles must not invent current events or
-   present unverified information as facts.
-6. Movie-style dialogues must be completely original.
-7. Use a suitable level of vocabulary and grammar.
-
-# Recent Topics
-
-Avoid repeating these recently used topics:
-
-{chr(10).join(recent_topics[:7]) if recent_topics else "No previous topics."}
+Generate one English learning article every day.
 
 # Required Markdown Structure
 
 # Daily English - {TODAY}
 
-## Topic: {topic}
+## Topic: [Choose a suitable topic]
 
 ## 1. English Original
 
-Write the complete English article or dialogue.
-
-Requirements:
 - Approximately 150-250 words.
-- Use natural English.
-- Divide the text into readable paragraphs.
-- Do not insert Chinese into the English original.
+- Use natural American English.
+- Target English level: B1-B2.
+- Use readable paragraphs.
+- No Chinese in this section.
+- Topics can include news, technology, business,
+  workplace situations, daily life, travel, culture,
+  or short stories.
+- Prioritize practical everyday and workplace English.
+- Avoid unnecessarily complicated grammar and vocabulary.
+- Prefer expressions commonly used by native speakers.
 
 ## 2. Chinese Translation
 
-Translate the entire English text into natural Chinese.
-
-Requirements:
+- Translate the entire English text naturally.
 - Keep paragraphs aligned with the original.
-- Do not omit sentences.
-- Translate according to the actual context.
+- Do not omit any sentences.
+- Ensure the translation accurately reflects the original meaning.
 
-## 3. Key Vocabulary
+## 3. Learning Notes
 
-Select important or useful words and expressions
-from the article.
+### A. Key Vocabulary
 
-Do not force a fixed number. Select as many as
-necessary. Common and easy words do not need explanation.
+- Select useful or difficult words and expressions from the text.
+- No fixed number, maximum 5.
+- Do not explain basic words unnecessarily.
+- Focus on vocabulary that is useful in real communication.
 
-Use this Markdown table:
+For each entry, provide:
 
-| No. | Word / Expression | IPA | Part of Speech | Chinese Meaning | Example |
-|---|---|---|---|---|---|
+- Word / Expression
+- American IPA
+- Part of Speech
+- Chinese Meaning
+- One practical English example with Chinese translation.
 
-Requirements:
-- Provide accurate American English IPA.
-- Identify the part of speech.
-- Provide natural Chinese meanings.
-- Include a simple English example.
-- Add the Chinese translation of each example.
-- Prioritize practical words and common collocations.
+Present them as simple individual entries, not a table.
 
-## 4. Useful Expressions
+### B. Useful Expressions
 
-Select 3 useful expressions or sentences from the article.
-
-For each expression provide:
-
-- Original expression.
-- Chinese meaning.
-- Explanation of its usage.
-- Whether it is formal, informal or commonly used in daily conversation.
-- One additional practical example with Chinese translation.
-
-Prioritize expressions that can be directly used
-in daily conversations and workplace communication.
-
-## 5. Daily Practice
-
-Create 3 exercises:
-
-1. One Chinese-to-English translation question.
-2. One vocabulary or grammar multiple-choice question.
-3. One reading comprehension question.
-
-Provide the correct answers and brief explanations
-at the end of this section.
+- Select useful or difficult practical expressions from the text.
+- No fixed number, maximum 5.
+- Explain their meanings and usage.
+- Indicate whether they are formal, informal,
+  or commonly used in daily conversation.
+- Provide one additional English example with Chinese translation.
 
 # Final Requirements
 
-- Strictly follow the Markdown structure.
+- Follow the Markdown structure strictly.
 - Output Markdown only.
 - Do not add introductory or concluding comments.
-- Do not omit any section.
-- Ensure the English and Chinese texts are consistent.
-- Ensure IPA pronunciations are accurate.
-- Prioritize natural, practical and understandable English.
+- Ensure the English and Chinese content are consistent.
+- Keep explanations concise and practical.
+- Prioritize natural everyday and workplace English.
+- Use American English spelling and expressions.
+- Do not include daily exercises, quizzes, tests,
+  questions, or homework.
+- Do not invent real news, statistics, dates, or quotations.
+- If reliable current information is unavailable,
+  choose a general educational topic instead.
+- Avoid repeating topics unnecessarily.
 """
 
 
 # =========================
-# 5. 调用 OpenRouter API
+# 3. API 请求配置
 # =========================
 
 headers = {
     "Authorization": f"Bearer {API_KEY}",
     "Content-Type": "application/json",
-    "X-Title": "Daily English Learning"
+    "HTTP-Referer": "https://github.com",
+    "X-Title": "Daily English Learning",
 }
 
-data = {
+payload = {
     "model": MODEL,
     "messages": [
         {
@@ -247,209 +141,91 @@ data = {
         }
     ],
     "temperature": 0.8,
-    "max_tokens": 5000
 }
 
 
 # =========================
-# 6. API 自动重试及错误诊断
+# 4. 请求与重试机制
 # =========================
 
 content = None
 
-print("=" * 50)
-print("Generating English article...")
-print(f"Date: {TODAY}")
-print(f"Topic: {topic}")
-print(f"Model: {MODEL}")
-print("=" * 50)
-
-for attempt in range(1, 4):
+for attempt in range(1, MAX_RETRIES + 1):
 
     try:
-
-        print(f"Attempt {attempt}/3")
+        print(
+            f"Generating article... "
+            f"Attempt {attempt}/{MAX_RETRIES}"
+        )
 
         response = requests.post(
             API_URL,
             headers=headers,
-            json=data,
-            timeout=180
+            json=payload,
+            timeout=120
         )
 
-        print(f"HTTP Status: {response.status_code}")
+        response.raise_for_status()
 
-        # 检查 HTTP 状态
-        if not response.ok:
-
-            print("API Error Response:")
-            print(response.text[:3000])
-
-            response.raise_for_status()
-
-        # 解析 JSON
         result = response.json()
 
-        # 检查 API 返回的错误
-        if "error" in result:
+        content = (
+            result["choices"][0]
+            ["message"]["content"]
+        )
 
-            raise RuntimeError(
-                f"OpenRouter API Error: {result['error']}"
-            )
-
-        # 检查 choices
-        choices = result.get("choices")
-
-        if not choices:
-
-            raise RuntimeError(
-                f"API returned no choices: {str(result)[:2000]}"
-            )
-
-        # 获取生成内容
-        message = choices[0].get("message", {})
-
-        content = message.get("content")
-
-        finish_reason = choices[0].get("finish_reason")
-
-        print(f"Finish reason: {finish_reason}")
-
-        # 检查生成内容
-        if not isinstance(content, str) or not content.strip():
-
-            raise RuntimeError(
-                f"AI returned empty or invalid content: "
-                f"{str(message)[:2000]}"
-            )
-
-        # 检查是否被截断
-        if finish_reason == "length":
-
-            raise RuntimeError(
-                "AI response was truncated because max_tokens was reached."
-            )
-
-        print("API request successful!")
+        if not content or not content.strip():
+            raise ValueError("The API returned empty content.")
 
         break
 
-    except Exception as e:
+    except (
+        requests.exceptions.RequestException,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError
+    ) as e:
 
-        print(
-            f"Attempt {attempt} failed: "
-            f"{type(e).__name__}: {e}"
-        )
+        print(f"Error: {e}")
 
-        if attempt == 3:
-            raise
+        if attempt == MAX_RETRIES:
+            raise RuntimeError(
+                "Failed to generate the English article."
+            ) from e
 
-        wait_time = attempt * 15
+        wait_time = attempt * 10
 
         print(f"Retrying in {wait_time} seconds...")
 
         time.sleep(wait_time)
 
 
-if content is None:
-
-    raise RuntimeError(
-        "Failed to generate English article."
-    )
-
-
 # =========================
-# 7. 清理 Markdown 格式
+# 5. 保存 Markdown 文件
 # =========================
 
-content = content.strip()
+os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-if content.startswith("```"):
-
-    content = content.split("\n", 1)[1]
-
-    if content.endswith("```"):
-
-        content = content[:-3].strip()
-
-
-# =========================
-# 8. 检查文章完整性
-# =========================
-
-required_sections = [
-    "## 1. English Original",
-    "## 2. Chinese Translation",
-    "## 3. Key Vocabulary",
-    "## 4. Useful Expressions",
-    "## 5. Daily Practice"
-]
-
-for section in required_sections:
-
-    if section not in content:
-
-        raise ValueError(
-            f"Missing section: {section}"
-        )
-
-
-# 检查英文原文
-
-match = re.search(
-    r"## 1\. English Original\s*(.*?)\s*## 2\.",
-    content,
-    re.DOTALL
-)
-
-if not match:
-
-    raise ValueError(
-        "Cannot find English original."
-    )
-
-english_text = match.group(1)
-
-words = re.findall(
-    r"\b[A-Za-z]+(?:['’-][A-Za-z]+)*\b",
-    english_text
-)
-
-word_count = len(words)
-
-if word_count < 120:
-
-    raise ValueError(
-        f"English article is too short: {word_count} words."
-    )
-
-
-# =========================
-# 9. 保存 Markdown 文件
-# =========================
-
-file_path = ARTICLE_DIR / f"{TODAY}.md"
-
-file_path.write_text(
-    content + "\n",
+with open(
+    FILENAME,
+    "w",
     encoding="utf-8"
-)
+) as file:
+
+    file.write(content.strip() + "\n")
 
 
 # =========================
-# 10. 输出运行结果
+# 6. 完成提示
 # =========================
 
-print("=" * 50)
+print("=" * 40)
 
-print("English article generated successfully!")
+print("Daily English article generated successfully!")
 
 print(f"Date: {TODAY}")
 
-print(f"Topic: {topic}")
+print(f"File: {FILENAME}")
 
-print(f"English words: {word_count}")
-
-print(f"Saved to: {file_path}")
-
-print("=" * 50)
+print("=" * 40)
