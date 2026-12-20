@@ -14,7 +14,13 @@ from pathlib import Path
 # 1. 基本设置
 # =========================
 
-API_KEY = os.environ["OPENROUTER_API_KEY"]
+API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+if not API_KEY:
+    raise RuntimeError(
+        "OPENROUTER_API_KEY is missing. "
+        "Please check GitHub Repository Secrets."
+    )
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -56,6 +62,8 @@ TOPICS = [
 # 3. 避免主题重复
 # =========================
 
+ARTICLE_DIR.mkdir(parents=True, exist_ok=True)
+
 recent_topics = []
 
 for i in range(1, 31):
@@ -69,8 +77,9 @@ for i in range(1, 31):
         old_content = old_file.read_text(encoding="utf-8")
 
         match = re.search(
-            r"## Topic:\s*(.+)",
-            old_content
+            r"^## Topic:\s*(.+)",
+            old_content,
+            re.MULTILINE
         )
 
         if match:
@@ -243,12 +252,17 @@ data = {
 
 
 # =========================
-# 6. API 自动重试
+# 6. API 自动重试及错误诊断
 # =========================
 
 content = None
 
+print("=" * 50)
 print("Generating English article...")
+print(f"Date: {TODAY}")
+print(f"Topic: {topic}")
+print(f"Model: {MODEL}")
+print("=" * 50)
 
 for attempt in range(1, 4):
 
@@ -263,25 +277,85 @@ for attempt in range(1, 4):
             timeout=180
         )
 
-        response.raise_for_status()
+        print(f"HTTP Status: {response.status_code}")
 
+        # 检查 HTTP 状态
+        if not response.ok:
+
+            print("API Error Response:")
+            print(response.text[:3000])
+
+            response.raise_for_status()
+
+        # 解析 JSON
         result = response.json()
 
-        content = result["choices"][0]["message"]["content"]
+        # 检查 API 返回的错误
+        if "error" in result:
 
-        if not content or not content.strip():
-            raise ValueError("AI returned empty content.")
+            raise RuntimeError(
+                f"OpenRouter API Error: {result['error']}"
+            )
+
+        # 检查 choices
+        choices = result.get("choices")
+
+        if not choices:
+
+            raise RuntimeError(
+                f"API returned no choices: {str(result)[:2000]}"
+            )
+
+        # 获取生成内容
+        message = choices[0].get("message", {})
+
+        content = message.get("content")
+
+        finish_reason = choices[0].get("finish_reason")
+
+        print(f"Finish reason: {finish_reason}")
+
+        # 检查生成内容
+        if not isinstance(content, str) or not content.strip():
+
+            raise RuntimeError(
+                f"AI returned empty or invalid content: "
+                f"{str(message)[:2000]}"
+            )
+
+        # 检查是否被截断
+        if finish_reason == "length":
+
+            raise RuntimeError(
+                "AI response was truncated because max_tokens was reached."
+            )
+
+        print("API request successful!")
 
         break
 
-    except (requests.RequestException, ValueError, KeyError) as e:
+    except Exception as e:
 
-        print(f"Attempt {attempt} failed: {e}")
+        print(
+            f"Attempt {attempt} failed: "
+            f"{type(e).__name__}: {e}"
+        )
 
         if attempt == 3:
             raise
 
-        time.sleep(attempt * 10)
+        wait_time = attempt * 15
+
+        print(f"Retrying in {wait_time} seconds...")
+
+        time.sleep(wait_time)
+
+
+if content is None:
+
+    raise RuntimeError(
+        "Failed to generate English article."
+    )
 
 
 # =========================
@@ -295,6 +369,7 @@ if content.startswith("```"):
     content = content.split("\n", 1)[1]
 
     if content.endswith("```"):
+
         content = content[:-3].strip()
 
 
@@ -314,10 +389,12 @@ for section in required_sections:
 
     if section not in content:
 
-        raise ValueError(f"Missing section: {section}")
+        raise ValueError(
+            f"Missing section: {section}"
+        )
 
 
-# 检查英文原文长度
+# 检查英文原文
 
 match = re.search(
     r"## 1\. English Original\s*(.*?)\s*## 2\.",
@@ -327,7 +404,9 @@ match = re.search(
 
 if not match:
 
-    raise ValueError("Cannot find English original.")
+    raise ValueError(
+        "Cannot find English original."
+    )
 
 english_text = match.group(1)
 
@@ -349,8 +428,6 @@ if word_count < 120:
 # 9. 保存 Markdown 文件
 # =========================
 
-ARTICLE_DIR.mkdir(exist_ok=True)
-
 file_path = ARTICLE_DIR / f"{TODAY}.md"
 
 file_path.write_text(
@@ -363,7 +440,7 @@ file_path.write_text(
 # 10. 输出运行结果
 # =========================
 
-print("=" * 40)
+print("=" * 50)
 
 print("English article generated successfully!")
 
@@ -375,4 +452,4 @@ print(f"English words: {word_count}")
 
 print(f"Saved to: {file_path}")
 
-print("=" * 40)
+print("=" * 50)
